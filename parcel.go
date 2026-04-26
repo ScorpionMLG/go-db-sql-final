@@ -84,48 +84,38 @@ func (s ParcelStore) SetStatus(number int, status string) error {
 func (s ParcelStore) SetAddress(number int, address string) error {
 	// реализуйте обновление адреса в таблице parcel
 	// менять адрес можно только если значение статуса registered
-	row := s.db.QueryRow("SELECT status FROM parcel WHERE number = :number", sql.Named("number", number))
-	var status string
-	err := row.Scan(&status)
+	res, err := s.db.Exec("UPDATE parcel SET address = :address WHERE number = :number AND status = :status",
+		sql.Named("address", address),
+		sql.Named("number", number),
+		sql.Named("status", ParcelStatusRegistered))
 	if err != nil {
 		return err
 	}
-	if status == ParcelStatusRegistered {
-		_, err = s.db.Exec("UPDATE parcel SET address = :address WHERE number = :number",
-			sql.Named("address", address),
-			sql.Named("number", number))
-		if err != nil {
-			return err
-		}
-		return nil
+	count, err := res.RowsAffected()
+	if err != nil {
+		return err
 	}
-	log.Printf("wrong status. parcel %d. operation 'set adress'\n", number)
+	if int(count) == 0 {
+		log.Printf("wrong status or number. parcel %d. operation 'set adress'\n", number)
+	}
 	return nil
 }
 
 func (s ParcelStore) Delete(number int) error {
 	// реализуйте удаление строки из таблицы parcel
 	// удалять строку можно только если значение статуса registered
-	row := s.db.QueryRow("SELECT status FROM parcel WHERE number = :number", sql.Named("number", number))
-	var status string
-	err := row.Scan(&status)
+	res, err := s.db.Exec("DELETE FROM parcel WHERE number = :number AND status = :status",
+		sql.Named("number", number),
+		sql.Named("status", ParcelStatusRegistered))
 	if err != nil {
 		return err
 	}
-	if status == ParcelStatusRegistered {
-		res, err := s.db.Exec("DELETE FROM parcel WHERE number = :number", sql.Named("number", number))
-		if err != nil {
-			return err
-		}
-		affected, err := res.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if affected == 0 {
-			log.Println("nothing to delete")
-		}
-		return nil
+	count, err := res.RowsAffected()
+	if err != nil {
+		return err
 	}
-	log.Printf("wrong status. parcel %d. operation 'delete'", number)
+	if int(count) == 0 {
+		log.Printf("nothing to delete. parcel %d\n", number)
+	}
 	return nil
 }
